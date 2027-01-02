@@ -176,6 +176,16 @@ def folder_context(source) -> list[str]:
     return out
 
 
+def node_context(source) -> list[str]:
+    """A notice for a terminal whose PATH cannot find the node that mise installed."""
+    if source not in ('startup', 'resume'):
+        return []
+    sys.path.insert(0, str(ROOT))
+    from installer import terminal
+    line = terminal.node_notice(os.environ)
+    return [CHECK + line] if line else []
+
+
 try:
     payload = json.loads(sys.stdin.buffer.read().decode('utf-8'))
 except Exception:
@@ -196,6 +206,11 @@ try:
     if text:
         text += ''.join('\n' + part + '\n' for part in run_context(source))
 except Exception as exc:  # the run line is a bonus; the rules above must survive
+    sys.stderr.write(f"[session-rules] {exc}\n")
+try:
+    if text:
+        text += ''.join('\n' + part + '\n' for part in node_context(source))
+except Exception as exc:  # the node notice is a bonus; the rules above must survive
     sys.stderr.write(f"[session-rules] {exc}\n")
 solis_needed = False
 try:

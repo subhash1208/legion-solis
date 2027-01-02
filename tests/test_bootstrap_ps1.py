@@ -3,6 +3,8 @@ registry or user Path: functions that do are replaced inside a driver script."""
 import os, re, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
+from ps1_support import TERM_LINE
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / 'install.ps1'
 PS = shutil.which('powershell') or shutil.which('pwsh')
@@ -62,8 +64,9 @@ class BootstrapPs1(unittest.TestCase):
         f = self.tmp / 'py' / 'args.txt'
         return f.read_text().strip() if f.exists() else ''
 
-    def copy_run(self, args, ready, missing='none', user='', winget=False):
-        """Run a copy of install.ps1 whose mise, registry and installer calls are stubbed (winget too when asked)."""
+    def copy_run(self, args, ready, missing='none', user='', winget=False, entry=''):
+        """Run a copy of install.ps1 whose mise, registry and installer calls are stubbed (winget too when asked).
+        entry, when given, is the first entry of the starting Path; LOCALAPPDATA is a temp folder."""
         py = self.tmp / 'py'
         py.mkdir(exist_ok=True)
         (py / 'python.ps1').write_text(PY_PS1.format(args=py / 'args.txt'), encoding='ascii')
@@ -76,8 +79,10 @@ class BootstrapPs1(unittest.TestCase):
         copy = self.tmp / 'run' / 'install.ps1'
         copy.parent.mkdir(exist_ok=True)
         copy.write_bytes(src.replace(MARKER, stubs.encode('ascii') + MARKER))
+        path = os.pathsep.join([entry, os.environ.get('PATH', '')]) if entry else os.environ.get('PATH', '')
         return ps(['-File', str(copy), *args],
-                  env={'SOLIS_FAKE_MISSING': missing, 'USERPROFILE': str(self.tmp), **self.isolated()})
+                  env={'SOLIS_FAKE_MISSING': missing, 'USERPROFILE': str(self.tmp),
+                       'LOCALAPPDATA': str(self.tmp / 'local'), 'PATH': path, **self.isolated()})
 
     def mise_calls(self):
         log = self.tmp / 'mise.log'
@@ -130,13 +135,13 @@ class BootstrapPs1(unittest.TestCase):
                 self.assertIn('ready=' + want, out)
 
     def test_ready_nothing_changed_says_checked_without_note(self):
-        r = self.copy_run([], ready=True, user=r'%LOCALAPPDATA%\mise\shims')
+        r = self.copy_run([], ready=True, user=r'%LOCALAPPDATA%\mise\shims', entry=str(self.tmp / 'local' / 'mise' / 'shims'))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('Getting ready', r.stdout)
         self.assertIn('Checked. Node 26 and Python 3.14 are ready, and the mise folder is on your Path.', r.stdout)
         self.assertNotIn('Note:', r.stdout)
         self.assertEqual(self.mise_calls(), [])
-        self.assertEqual(self.installer_args(), '-m installer')  # nothing installed or added: nothing recorded
+        self.assertEqual(self.installer_args(), '-m installer')  # nothing installed or added, folder on the starting Path
 
     def test_summary_line_is_not_followed_by_a_blank_line(self):
         for user, want in ((r'%LOCALAPPDATA%\mise\shims', 'Checked.'), ('', 'Done.')):
@@ -150,9 +155,9 @@ class BootstrapPs1(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         done = [l.strip() for l in r.stdout.splitlines() if l.startswith('Done.')]
         self.assertEqual(done, ['Done. Added the mise folder to your user Path.'])
-        self.assertIn('Note: after this finishes, open a NEW terminal window', r.stdout)
+        self.assertNotIn('NEW terminal', r.stdout)  # the closing block replaces the old note
         self.assertEqual(self.mise_calls(), [])
-        self.assertEqual(self.installer_args(), r'-m installer --path-added %LOCALAPPDATA%\mise\shims')
+        self.assertEqual(self.installer_args(), r'-m installer --path-added %LOCALAPPDATA%\mise\shims --terminal-line ' + TERM_LINE)
 
     def test_claude_folder_added_is_named_in_done_line(self):
         (self.tmp / '.local' / 'bin').mkdir(parents=True)
@@ -161,7 +166,7 @@ class BootstrapPs1(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         done = [l.strip() for l in r.stdout.splitlines() if l.startswith('Done.')]
         self.assertEqual(done, ["Done. Added Claude Code's folder to your user Path."])
-        self.assertEqual(self.installer_args(), r'-m installer --path-added %USERPROFILE%\.local\bin')
+        self.assertEqual(self.installer_args(), r'-m installer --path-added %USERPROFILE%\.local\bin --terminal-line ' + TERM_LINE)
 
     def test_not_ready_runs_mise_use_once_and_summarises_each_part(self):
         r = self.copy_run([], ready=False, user='')
@@ -169,21 +174,21 @@ class BootstrapPs1(unittest.TestCase):
         self.assertEqual(self.mise_calls(), ['use -g node@26 python@3.14'])
         done = [l.strip() for l in r.stdout.splitlines() if l.startswith('Done.')]
         self.assertEqual(done, ['Done. Installed Node 26 and Python 3.14. Added the mise folder to your user Path.'])
-        self.assertIn('Note:', r.stdout)
-        self.assertEqual(self.installer_args(), r'-m installer --installed mise_tools=yes --path-added %LOCALAPPDATA%\mise\shims')
+        self.assertNotIn('Note:', r.stdout)
+        self.assertEqual(self.installer_args(), r'-m installer --installed mise_tools=yes --path-added %LOCALAPPDATA%\mise\shims --terminal-line ' + TERM_LINE)
 
-    def test_missing_git_says_installed_missing_tools_with_note(self):
+    def test_missing_git_says_installed_missing_tools_and_passes_the_line(self):
         r = self.copy_run(['-Yes'], ready=True, missing='git', user=r'%LOCALAPPDATA%\mise\shims', winget=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('stub winget', r.stdout)
         self.assertIn('Done. Installed the missing tools.', r.stdout)
-        self.assertIn('Note:', r.stdout)
-        self.assertEqual(self.installer_args(), '-m installer --yes --installed git=winget')
+        self.assertNotIn('Note:', r.stdout)
+        self.assertEqual(self.installer_args(), '-m installer --yes --installed git=winget --terminal-line ' + TERM_LINE)
 
     def test_missing_mise_records_mise_winget(self):
         r = self.copy_run(['-Yes'], ready=True, missing='mise', user=r'%LOCALAPPDATA%\mise\shims', winget=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.installer_args(), '-m installer --yes --installed mise=winget')
+        self.assertEqual(self.installer_args(), '-m installer --yes --installed mise=winget --terminal-line ' + TERM_LINE)
 
     def test_store_python_stub_not_trusted(self):
         self.stub_python(self.tmp / 'store', 'Python was not found; run from the Microsoft Store', 0)

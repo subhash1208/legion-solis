@@ -14,8 +14,11 @@ Get the code: `git clone --branch main https://github.com/subhash1208/legion-sol
 Run the one-command installer from that folder. It sets up everything (Python, Node, helper
 plugins, safety rules, security mode):
 
-- Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`
-- macOS, Linux, WSL2: `sh install.sh`
+- Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`. If this window cannot find the new tools yet, the installer ends with one PowerShell line that fixes it.
+- macOS: `sh install.sh; . ~/.zprofile`
+- Linux, WSL2: `sh install.sh; . ~/.profile`
+
+The second part lets the same terminal find the new tools. If your install ends with a different line, run that one instead.
 
 On a Mac without Homebrew, the installer asks first and then installs it with Homebrew's own installer. Homebrew's installer no longer works on Intel Macs; on those, the installer says what to install by hand. See [docs/install.md](docs/install.md).
 

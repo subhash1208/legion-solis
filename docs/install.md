@@ -30,8 +30,11 @@ On a Mac without Homebrew, when Git or mise is missing, the installer first expl
 ## Install in one command
 Download or clone Solis, open a terminal in its folder, and run the line for your system.
 
-- **Windows (PowerShell):** `powershell -ExecutionPolicy Bypass -File install.ps1`
-- **macOS, Linux, WSL2:** `sh install.sh`
+- **Windows (PowerShell):** `powershell -ExecutionPolicy Bypass -File install.ps1`. If this window cannot find the new tools yet, the installer ends with one PowerShell line that fixes it.
+- **macOS:** `sh install.sh; . ~/.zprofile`
+- **Linux, WSL2:** `sh install.sh; . ~/.profile`
+
+The part after `;` lets the same terminal find the new tools, so you do not need a new one. If your install ends with a different line, run that one instead.
 
 Add `--dry-run` (Windows: `-DryRun`) to see what would happen without changing anything. On macOS, Linux and WSL2 it
 previews every step. On Windows, `-DryRun` previews only the tool steps (Git, mise, Node, Python, Claude Code) and not
@@ -69,7 +72,7 @@ actions until you run the installer or turn it off with `claude plugin disable s
    not on your PATH, the installer tells you how to add it, so you can type `solis` in your own terminal. Claude does not
    need that folder on its PATH: Solis sets up the command for Claude at the start of each session.
 
-When it finishes it says: *Next: open a new terminal window, type claude and press Enter. Sign in if it asks, then say hi.*
+When it finishes it says: *Next: open a new terminal window, type claude and press Enter. Sign in if it asks, then say hi.* If the terminal you ran it in cannot find all the new tools yet, it shows a box instead, with the one line to run in that terminal. If a new terminal window can't find them either, run the line there too; in fish, running it once is enough. When a chat starts and Node is installed but this terminal cannot find it, Solis says so and gives the fix.
 
 You can then delete the folder you downloaded. Solis runs from its own copy in `~/.solis/app`, and `solis update` gets new versions from GitHub.
 

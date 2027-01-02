@@ -7,37 +7,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from brew_support import GENERIC, SH, BrewSandbox, sh_path  # noqa: E402
 
-FISH_LOCAL = "Fish does not read the lines Solis adds. Run this once: fish_add_path ~/.local/share/mise/shims ~/.local/bin"
+FISH_LINE = "fish_add_path ~/.local/share/mise/shims ~/.local/bin"
 SUDO = "Run this from your normal account, without sudo. Solis asks for your password itself when it needs it."
 
 
 @unittest.skipUnless(SH, "needs sh")
 class ShellRules(BrewSandbox):
+    def fish_value(self, log):
+        """The fish line the installer was started with, or None."""
+        m = re.search(r"--terminal-line (fish_add_path.*?)(?= --|$)", " ".join(log))
+        return m.group(1) if m else None
+
     def test_fish_gets_one_fish_add_path_line_with_homebrew_too(self):
         self.present("python3", "claude")  # claude already installed: the fish line still comes
         self.placeholder_git()
         rc, out, log = self.run_sh("--yes", shell="/usr/bin/fish", STUB_NO_CLT="1")
         self.assertEqual(rc, 0, out)
-        lines = [l for l in out.splitlines() if "fish_add_path" in l]
-        self.assertEqual(len(lines), 1, out)
-        m = re.search(r"fish_add_path ~/\.local/share/mise/shims ~/\.local/bin (\S+)$", lines[0])
-        self.assertTrue(m, lines[0])
-        self.assertTrue(m.group(1).endswith("/brew-bin"), m.group(1))
+        value = self.fish_value(log)
+        self.assertTrue(value and value.startswith(FISH_LINE + " "), log)
+        self.assertTrue(value.endswith("/brew-bin"), value)
+        self.assertNotIn("fish_add_path", out)
 
     def test_fish_on_linux_gets_the_two_folders_only(self):
         self.present("python3", "claude", "git", "mise")
         rc, out, log = self.run_sh("--yes", os_name="Linux", shell="/usr/bin/fish")
         self.assertEqual(rc, 0, out)
-        self.assertEqual([l for l in out.splitlines() if "fish_add_path" in l], [FISH_LOCAL])
+        self.assertEqual(self.fish_value(log), FISH_LINE)
 
-    def test_no_fish_line_when_the_shims_are_already_on_the_starting_path(self):
+    def test_no_fish_line_when_both_folders_are_on_the_starting_path(self):
+        self.present("python3", "claude", "git", "mise")
+        shims, bin_dir = f"{sh_path(self.home)}/.local/share/mise/shims", f"{sh_path(self.home)}/.local/bin"
+        rc, out, log = self.run_sh("--yes", os_name="Linux", shell="/usr/bin/fish", PATH=f"{shims}:{bin_dir}:{sh_path(self.stubs)}")
+        self.assertEqual(rc, 0, out)
+        self.assertIsNone(self.fish_value(log))
+
+    def test_fish_line_when_only_the_shims_folder_is_on_the_starting_path(self):
         self.present("python3", "claude", "git", "mise")
         shims = f"{sh_path(self.home)}/.local/share/mise/shims"
         rc, out, log = self.run_sh("--yes", os_name="Linux", shell="/usr/bin/fish", PATH=f"{shims}:{sh_path(self.stubs)}")
         self.assertEqual(rc, 0, out)
-        self.assertNotIn("fish_add_path", out)
+        self.assertEqual(self.fish_value(log), FISH_LINE)
 
-    def test_zsh_and_bash_never_see_the_fish_line(self):
+    def test_zsh_and_bash_never_get_the_fish_line(self):
         for shell in ("/bin/zsh", "/bin/bash"):
             with self.subTest(shell=shell):
                 self.reset()
@@ -45,6 +56,7 @@ class ShellRules(BrewSandbox):
                 self.apple_tools_present()
                 rc, out, log = self.run_sh("--yes", shell=shell)
                 self.assertEqual(rc, 0, out)
+                self.assertIsNone(self.fish_value(log))
                 self.assertNotIn("fish_add_path", out)
 
     def test_claude_in_local_bin_is_found_though_that_folder_is_not_on_path(self):

@@ -3,6 +3,8 @@ is recorded. The download and npm are replaced, so nothing is fetched or install
 import os, shutil, subprocess, tempfile, unittest
 from pathlib import Path
 
+from ps1_support import TERM_LINE
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / 'install.ps1'
 PS = shutil.which('powershell') or shutil.which('pwsh')
@@ -42,7 +44,7 @@ class InstallClaudeCodePs1(unittest.TestCase):
 
     def isolated(self):
         return {'SOLIS_HOME': str(self.tmp / 'solis'), 'CLAUDE_CONFIG_DIR': str(self.tmp / 'claude'),
-                'SOLIS_BIN': str(self.tmp / 'bin'), 'USERPROFILE': str(self.tmp)}
+                'SOLIS_BIN': str(self.tmp / 'bin'), 'USERPROFILE': str(self.tmp), 'LOCALAPPDATA': str(self.tmp / 'local')}
 
     def installer_args(self):
         f = self.tmp / 'args.txt'
@@ -92,13 +94,13 @@ class InstallClaudeCodePs1(unittest.TestCase):
         r = self.bootstrap(official(1) + NPM, 'claude')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('NPM-LEAK', r.stdout)
-        self.assertEqual(self.installer_args(), '-m installer --yes --installed claude=npm')
+        self.assertEqual(self.installer_args(), '-m installer --yes --installed claude=npm --terminal-line ' + TERM_LINE)
 
     def test_official_installer_success_records_script(self):
         r = self.bootstrap(official(0), 'claude')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('LEAK-1', r.stdout)
-        self.assertEqual(self.installer_args(), '-m installer --yes --installed claude=script')
+        self.assertEqual(self.installer_args(), '-m installer --yes --installed claude=script --terminal-line ' + TERM_LINE)
 
     def test_official_installer_success_says_to_skip_its_path_text(self):
         r = self.bootstrap(official(0), 'claude')

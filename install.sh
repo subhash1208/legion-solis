@@ -411,14 +411,17 @@ if [ -z "$DRY" ]; then
   fi
 fi
 
-# fish reads no profile, so the lines Solis adds do nothing there: say what to run, until the folders are on its PATH.
-case ${SHELL:-} in
-  */fish)
-    case ":$START_PATH:" in
-      *":$HOME/.local/share/mise/shims:"*) ;;
-      *)
-        say "Fish does not read the lines Solis adds. Run this once: fish_add_path ~/.local/share/mise/shims ~/.local/bin${GIT_DIR:+ $GIT_DIR}" ;;
-    esac ;;
-esac
+# This terminal kept its old PATH: the installer's closing shows the one line that fixes it.
+if [ -z "$DRY" ]; then
+  TERM_LINE=
+  case ":$START_PATH:" in *":$HOME/.local/share/mise/shims:"*) ;; *) TERM_LINE=1 ;; esac
+  case ":$START_PATH:" in *":$HOME/.local/bin:"*) ;; *) TERM_LINE=1 ;; esac
+  if [ -n "$TERM_LINE" ]; then
+    case ${SHELL:-} in
+      */fish) set -- "$@" --terminal-line "fish_add_path ~/.local/share/mise/shims ~/.local/bin${GIT_DIR:+ $GIT_DIR}" ;;
+      *) set -- "$@" --terminal-line ". ~/${PROFILE#"$HOME"/}" ;;
+    esac
+  fi
+fi
 
 handover "$@"

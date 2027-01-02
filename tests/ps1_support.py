@@ -6,6 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'install.ps1'
 PS = shutil.which('powershell') or shutil.which('pwsh')
 MARKER = b'if ($TestOnly) { return }'
+# The line install.ps1 passes as --terminal-line: single quotes only, so it survives Windows PowerShell 5.1.
+TERM_LINE = ("$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' "
+             "+ [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path")
 # Registry stubs: the user Path lives in $script:Reg and every write is counted.
 REG_STUBS = (
     "$script:Reg = @{ Machine = 'C:\\M'; User = '' }\n"

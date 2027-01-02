@@ -240,6 +240,7 @@ function Test-MiseTools {
 if ($TestOnly) { return }
 
 try {
+    $startPath = $env:Path  # before anything changes it: this window keeps these entries
     $passthrough = @()
     if ($Yes) { $passthrough += '--yes' }
     if ($DryRun) { $passthrough += '--dry-run' }
@@ -357,12 +358,18 @@ try {
     }
     $py = Get-Python
     if (-not $py) { throw 'No Python 3.9 or newer was found. Open a new terminal and run this again.' }
-    if ($changed -or $tools -or $shimAdded -or $claudeAdded) {
-        Write-Host 'Note: after this finishes, open a NEW terminal window so Claude Code and the new Path are picked up.'
-    }
     $record = @()
     foreach ($x in $installed) { $record += '--installed'; $record += $x }
     foreach ($x in $pathAdded) { $record += '--path-added'; $record += $x }
+    $startDirs = @($startPath -split ';' | ForEach-Object { Get-EntryDir $_ })
+    $lacksShims = $startDirs -notcontains (Get-EntryDir $ShimsDir)
+    $claudeDir = Get-EntryDir $ClaudeBin
+    $lacksClaude = (Test-Path (Join-Path $claudeDir 'claude.exe')) -and ($startDirs -notcontains $claudeDir)
+    if ($needGit -or $needMise -or $lacksShims -or $lacksClaude) {
+        # single quotes only: the line survives Windows PowerShell 5.1 argument passing
+        $termLine = '$env:Path = [Environment]::GetEnvironmentVariable(''Path'',''Machine'') + '';'' + [Environment]::GetEnvironmentVariable(''Path'',''User'') + '';'' + $env:Path'
+        $record += @('--terminal-line', $termLine)
+    }
     Set-Location $PSScriptRoot
     & $py -m installer @passthrough @record
     exit $LASTEXITCODE

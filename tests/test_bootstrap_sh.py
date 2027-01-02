@@ -279,7 +279,7 @@ class BootstrapTest(unittest.TestCase):
                 self.assertIn("Claude Code", out)
                 self.assertNotIn("skip that", out)
                 self.assertNotIn("log out and in again once", out)
-                self.assertIn("Fish does not read the lines Solis adds. Run this once: fish_add_path ~/.local/share/mise/shims ~/.local/bin", out)
+                self.assertNotIn("fish_add_path", out)  # the fish line now goes to the closing, not the script's output
 
     def test_claude_install_is_download_then_run(self):
         self.present("git", "mise", "python3", "curl", "bash", "npm")

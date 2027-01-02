@@ -289,7 +289,7 @@ Commands that print hosting settings (for example `vercel env pull`, `heroku con
 `netlify env list`, `fly secrets list`; the list is the `secret` patterns in `engine/approvals.py`) are always blocked. No yes lifts them.
 
 ## run-stop (Stop), run-limit (StopFailure, matcher rate_limit), session-rules run line
-Pinned by `tests/test_run_hooks.py` and `tests/test_session_rules.py`. These hooks never block a tool; any unexpected error lets Claude stop. The IDs S1-S6 here are this section's own; they are not the safety-guard's S1-S26.
+Pinned by `tests/test_run_hooks.py`, `tests/test_session_rules.py`, `tests/test_session_node_notice.py` and `tests/test_installer_terminal.py`. These hooks never block a tool; any unexpected error lets Claude stop. The IDs S1-S7 here are this section's own; they are not the safety-guard's S1-S26.
 | ID | Rule | Result |
 |---|---|---|
 | S1 | Stop while the run is `running`: Claude is told to carry on with `solis run next`. The same stage at the same progress for more than 3 consecutive stops sets the run `stuck` and lets Claude stop (`solis run continue` resets it) | block, then allow |
@@ -298,6 +298,7 @@ Pinned by `tests/test_run_hooks.py` and `tests/test_session_rules.py`. These hoo
 | S4 | A `rate_limit` stop failure while `running` sets the run `paused`; other errors and statuses change nothing | none |
 | S5 | Session start with a `running`, `waiting`, `paused` or `stuck` run adds one line saying where it is (and the question, if waiting) and what to run to go on (`solis run next`, or `solis run continue` when waiting or stuck); a broken state file adds a plain line | context |
 | S6 | Session start with source `startup` or `clear` (or none) and a `running` run sets it `paused`: a new chat starts only when the user says so. `resume` and `compact` leave it running | none |
+| S7 | Session start with source `startup` or `resume` (or none), when `node` is not on PATH but mise's shims folder holds it (and, off Windows, the shell profile has Solis's block; on Windows, the user's Path has the shims folder): one line with the fix, which is to run the profile line in the same terminal (a fish line for fish), or to open a new terminal window on Windows, then start Claude again with `claude --continue` | context |
 
 The `solis` command inside Claude (session-rules, not a rule ID): with only the plugin, or when the installer's
 command is not on PATH, the session start writes a `solis` shell function into `CLAUDE_ENV_FILE`. It is a function, not a

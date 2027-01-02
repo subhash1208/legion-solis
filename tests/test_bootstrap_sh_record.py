@@ -84,7 +84,7 @@ class InstalledRecordTest(unittest.TestCase):
         line = self.handover_line(log)
         self.assertEqual(len(line), 1, log)
         self.assertRegex(line[0], r"^python3 -m installer --yes --installed mise=script --installed mise_tools=yes "
-                                  r"--profile-added \S+/home/\.zprofile$")
+                                  r"--profile-added \S+/home/\.zprofile --terminal-line \. ~/\.zprofile$")
 
     def test_claude_download_records_script(self):
         self.present("git", "mise", "python3", "curl", "bash", "npm")

@@ -7,7 +7,7 @@ from .runner import DryRunner, Runner
 from .steps import Context, Options, Outcome, Status, Step
 from .ui import Ui
 
-from . import busy, command, floor, mcp, move_home, plugins, prereqs, profile, receipt, security
+from . import busy, command, floor, mcp, move_home, plugins, prereqs, profile, receipt, security, terminal
 from .paths import solis_home
 
 STEPS: list[Step] = [prereqs.STEP, plugins.STEP, mcp.STEP, floor.STEP, security.STEP, command.STEP]
@@ -38,6 +38,7 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument('--installed', action='append', default=[], help=argparse.SUPPRESS)
     p.add_argument('--path-added', action='append', default=[], help=argparse.SUPPRESS)
     p.add_argument('--profile-added', default=None, help=argparse.SUPPRESS)
+    p.add_argument('--terminal-line', default=None, help=argparse.SUPPRESS)  # the line that fixes the terminal the user ran this in
     return p.parse_args(argv)
 
 
@@ -110,5 +111,6 @@ def main(argv: list[str] | None = None, *, runner: Runner | None = None, ui: Ui 
             moved = move_home.move(env, args.dry_run)
             if moved: ui.say(moved)
     if failed: return 1
-    if not (args.dry_run or args.cloud): ui.say(f'\n{CLOSING}')
+    if not (args.dry_run or args.cloud):  # inside Claude there is no terminal to fix, so the plain closing
+        ui.say(f'\n{terminal.closing(args.terminal_line)}' if args.terminal_line and not security.from_claude_env(env) else f'\n{CLOSING}')
     return 0
